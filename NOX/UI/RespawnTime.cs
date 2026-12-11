@@ -9,6 +9,18 @@ namespace NOX.UI;
 
 class RespawnTime : MonoBehaviour
 {
+    static readonly System.Collections.Generic.Dictionary<string, (float due, int repeats)> missingProductionLogs = new();
+    static void ReportMissingProduction(string message)
+    {
+        float now = Time.unscaledTime;
+        missingProductionLogs.TryGetValue(message, out var state);
+        if (now >= state.due || state.due - now > 15f) {
+            Plugin.Logger.LogWarning(message + (state.repeats > 0 ? $" ({state.repeats} repeats suppressed)" : ""));
+            missingProductionLogs[message] = (now + 15f, 0);
+        }
+        else missingProductionLogs[message] = (state.due, state.repeats + 1);
+    }
+
     GameObject holder;
     Text text;
     RectTransform tf;
@@ -37,10 +49,10 @@ class RespawnTime : MonoBehaviour
     {
         current_factories = [.. FindObjectsOfType<Factory>().Where(F => {
             if (F.ProductionUnit == null) {
-                Plugin.Logger.LogWarning("No production unit for factory!"); return false;
+                ReportMissingProduction("No production unit for factory!"); return false;
             }
             if (F.attachedUnit == null) {
-                Plugin.Logger.LogWarning("No attached unit for factory!"); return false;
+                ReportMissingProduction("No attached unit for factory!"); return false;
             }
             return F.ProductionUnit.name == def.name && DynamicMap.GetFactionMode(F.attachedUnit.NetworkHQ) == FactionMode.Friendly;
         })];
