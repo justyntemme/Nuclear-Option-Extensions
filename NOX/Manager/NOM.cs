@@ -52,7 +52,7 @@ class NOMMod
         }
         return latest;
     }
-    public NOMArtifact LatestStable => Latest(StableArtifacts);
+    public NOMArtifact LatestStable => artifacts == null ? null : Latest(StableArtifacts);
     public NOMArtifact LatestArtifact => Latest(artifacts);
 }
 
@@ -85,11 +85,12 @@ public class NOM
     {
         if (www.result != UnityWebRequest.Result.Success)
         {
-            Failure(this);
+            Failure?.Invoke(this);
+            return;
         }
         //string res = "{\"mods\": "+www.downloadHandler.text+"}";
         //repo = JsonConvert.DeserializeObject<NOMRepo>(res);
-        mods = JsonConvert.DeserializeObject<NOMMod[]>(www.downloadHandler.text);
+        mods = JsonConvert.DeserializeObject<NOMMod[]>(www.downloadHandler.text) ?? Array.Empty<NOMMod>();
         UpdateCheck();
         Ready?.Invoke(this);
         Plugin.Logger.LogInfo($"NOM repo refreshed. {mods.Length} mods.");
@@ -126,14 +127,16 @@ public class NOM
             if (modinfo != null)
             {
                 var latest = modinfo.LatestStable;
-                if (latest.AddonVersion > info.Version)
+                if (latest != null && latest.AddonVersion > info.Version)
                 {
                     updates++;
                     Plugin.Logger.LogWarning($"Update available for {info.Name} (Latest: {latest.AddonVersion}, current: {info.Version})");
                 }
             }
         }
+        if (MainMenuInit.label == null) return;
         MainMenuInit.label.text += $" ({updates})";
+        if (mods == null || mods.Length == 0 || MainMenuInit.menu == null) return;
         var mi = Extensions.CreateObjectWithComponent<ModInfo>("test");
         mi.SetMod(mods[0]);
         mi.transform.SetParent(MainMenuInit.menu.transform, false);
